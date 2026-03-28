@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>じゃんけん AI Breaker - 必勝コーチ</title>
+  <style>
+    :root {
+      --bg: #0a0a1a;
+      --card: #12122a;
+      --accent: #7c3aed;
+      --accent2: #a78bfa;
+      --win: #10b981;
+      --lose: #ef4444;
+      --draw: #f59e0b;
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --border: #1e1e3a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      text-align: center;
+      padding: 2rem 1rem 1rem;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      margin-top: 0.3rem;
+    }
+
+    .container {
+      max-width: 480px;
+      width: 100%;
+      padding: 0 1rem;
+    }
+
+    /* Prediction Display */
+    .prediction-card {
+      background: var(--card);
+      border: 2px solid var(--accent);
+      border-radius: 16px;
+      padding: 1.5rem;
+      text-align: center;
+      margin: 1rem 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .prediction-card::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(124,58,237,0.1) 0%, transparent 70%);
+      animation: pulse 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.5; }
+      50% { transform: scale(1.1); opacity: 1; }
+    }
+
+    .prediction-label {
+      font-size: 0.85rem;
+      color: var(--accent2);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      position: relative;
+    }
+
+    .prediction-emoji {
+      font-size: 4rem;
+      margin: 0.5rem 0;
+      position: relative;
+    }
+
+    .prediction-text {
+      font-size: 1.3rem;
+      font-weight: bold;
+      position: relative;
+    }
+
+    .prediction-sub {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-top: 0.5rem;
+      position: relative;
+    }
+
+    .confidence-bar {
+      margin-top: 0.8rem;
+      position: relative;
+    }
+
+    .confidence-bar-label {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .confidence-bar-track {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .confidence-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 3px;
+      transition: width 0.5s ease;
+    }
+
+    /* Input Section */
+    .input-section {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 1.2rem;
+      margin: 0.8rem 0;
+      border: 1px solid var(--border);
+    }
+
+    .input-section h3 {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      margin-bottom: 0.8rem;
+      text-align: center;
+    }
+
+    .hand-buttons {
+      display: flex;
+      gap: 0.6rem;
+      justify-content: center;
+    }
+
+    .hand-btn {
+      flex: 1;
+      max-width: 120px;
+      padding: 0.8rem;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .hand-btn:hover {
+      border-color: var(--accent);
+      background: rgba(124,58,237,0.1);
+      transform: translateY(-2px);
+    }
+
+    .hand-btn:active {
+      transform: translateY(0);
+    }
+
+    .hand-btn .emoji {
+      font-size: 2rem;
+      display: block;
+    }
+
+    .hand-btn .label {
+      font-size: 0.75rem;
+      margin-top: 0.3rem;
+      display: block;
+    }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      margin: 0.8rem 0;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.8rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: bold;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      margin-top: 0.2rem;
+    }
+
+    .stat-win .stat-value { color: var(--win); }
+    .stat-lose .stat-value { color: var(--lose); }
+    .stat-draw .stat-value { color: var(--draw); }
+
+    .win-rate {
+      text-align: center;
+      margin: 0.5rem 0;
+    }
+
+    .win-rate-value {
+      font-size: 2rem;
+      font-weight: bold;
+      background: linear-gradient(135deg, var(--win), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .win-rate-label {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    /* History */
+    .history-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1rem;
+      margin: 0.8rem 0 2rem;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.8rem;
+    }
+
+    .history-header h3 {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+    }
+
+    .reset-btn {
+      font-size: 0.75rem;
+      color: var(--accent2);
+      background: none;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 0.3rem 0.6rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .reset-btn:hover {
+      background: rgba(124,58,237,0.2);
+    }
+
+    .history-list {
+      max-height: 240px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent) var(--border);
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+
+    .history-item:last-child { border-bottom: none; }
+
+    .history-round {
+      width: 2rem;
+      color: var(--text-dim);
+      font-size: 0.75rem;
+    }
+
+    .history-moves {
+      flex: 1;
+    }
+
+    .history-result {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+
+    .result-win { background: rgba(16,185,129,0.2); color: var(--win); }
+    .result-lose { background: rgba(239,68,68,0.2); color: var(--lose); }
+    .result-draw { background: rgba(245,158,11,0.2); color: var(--draw); }
+
+    /* Strategy info */
+    .strategy-info {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-align: center;
+      margin: 0.3rem 0;
+      font-style: italic;
+    }
+
+    /* Mode toggle */
+    .mode-toggle {
+      display: flex;
+      gap: 0.5rem;
+      margin: 0.8rem 0;
+      justify-content: center;
+    }
+
+    .mode-btn {
+      padding: 0.5rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(124,58,237,0.2);
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+    }
+
+    /* Undo button */
+    .undo-btn {
+      display: block;
+      margin: 0.5rem auto;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.3rem 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .undo-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent2);
+    }
+
+    .undo-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>じゃんけん AI Breaker</h1>
+    <p>相手AIのパターンを解析して必勝手を予測</p>
+  </header>
+
+  <div class="container">
+    <!-- Mode Toggle -->
+    <div class="mode-toggle">
+      <button class="mode-btn active" onclick="setMode('coach')" id="mode-coach">コーチモード</button>
+      <button class="mode-btn" onclick="setMode('auto')" id="mode-auto">自動対戦モード</button>
+    </div>
+
+    <!-- Prediction -->
+    <div class="prediction-card">
+      <div class="prediction-label">次に出すべき手</div>
+      <div class="prediction-emoji" id="pred-emoji">🤔</div>
+      <div class="prediction-text" id="pred-text">データ収集中...</div>
+      <div class="prediction-sub" id="pred-sub">相手の手を入力してください</div>
+      <div class="confidence-bar">
+        <div class="confidence-bar-label">
+          <span>予測信頼度</span>
+          <span id="confidence-value">--%</span>
+        </div>
+        <div class="confidence-bar-track">
+          <div class="confidence-bar-fill" id="confidence-fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="strategy-info" id="strategy-info">戦略: 待機中</div>
+
+    <!-- Coach Mode: Input opponent's hand -->
+    <div class="input-section" id="coach-input">
+      <h3>相手AIが出した手を入力</h3>
+      <div class="hand-buttons">
+        <button class="hand-btn" onclick="recordOpponentMove('rock')">
+          <span class="emoji">✊</span>
+          <span class="label">グー</span>
+        </button>
+        <button class="hand-btn" onclick="recordOpponentMove('paper')">
+          <span class="emoji">✋</span>
+          <span class="label">パー</span>
+        </button>
+        <button class="hand-btn" onclick="recordOpponentMove('scissors')">
+          <span class="emoji">✌️</span>
+          <span class="label">チョキ</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Auto Mode: Play against built-in AI -->
+    <div class="input-section" id="auto-input" style="display:none;">
+      <h3>あなたの手を選択（内蔵AI対戦）</h3>
+      <div class="hand-buttons">
+        <button class="hand-btn" onclick="playAutoMode('rock')">
+          <span class="emoji">✊</span>
+          <span class="label">グー</span>
+        </button>
+        <button class="hand-btn" onclick="playAutoMode('paper')">
+          <span class="emoji">✋</span>
+          <span class="label">パー</span>
+        </button>
+        <button class="hand-btn" onclick="playAutoMode('scissors')">
+          <span class="emoji">✌️</span>
+          <span class="label">チョキ</span>
+        </button>
+      </div>
+    </div>
+
+    <button class="undo-btn" id="undo-btn" onclick="undoLast()" disabled>↩ 直前の入力を取り消す</button>
+
+    <!-- Stats -->
+    <div class="win-rate">
+      <div class="win-rate-value" id="win-rate">--</div>
+      <div class="win-rate-label">予測勝率</div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card stat-win">
+        <div class="stat-value" id="stat-wins">0</div>
+        <div class="stat-label">勝ち</div>
+      </div>
+      <div class="stat-card stat-draw">
+        <div class="stat-value" id="stat-draws">0</div>
+        <div class="stat-label">あいこ</div>
+      </div>
+      <div class="stat-card stat-lose">
+        <div class="stat-value" id="stat-losses">0</div>
+        <div class="stat-label">負け</div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="history-section">
+      <div class="history-header">
+        <h3>対戦履歴</h3>
+        <button class="reset-btn" onclick="resetAll()">リセット</button>
+      </div>
+      <div class="history-list" id="history-list">
+        <div style="text-align:center; color: var(--text-dim); padding: 1rem; font-size: 0.85rem;">
+          まだ対戦履歴がありません
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== Core State =====
+    const state = {
+      mode: 'coach',
+      opponentMoves: [],   // opponent's move history
+      myMoves: [],          // our recommended/played moves
+      predictions: [],      // what we predicted opponent would play
+      results: [],          // 'win', 'lose', 'draw'
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      strategyScores: {},   // track which strategy is performing best
+    };
+
+    const MOVES = ['rock', 'paper', 'scissors'];
+    const EMOJI = { rock: '✊', paper: '✋', scissors: '✌️' };
+    const NAME_JA = { rock: 'グー', paper: 'パー', scissors: 'チョキ' };
+
+    // What beats what
+    function beats(a, b) {
+      return (a === 'rock' && b === 'scissors') ||
+             (a === 'scissors' && b === 'paper') ||
+             (a === 'paper' && b === 'rock');
+    }
+
+    function getCounter(move) {
+      if (move === 'rock') return 'paper';
+      if (move === 'paper') return 'scissors';
+      if (move === 'scissors') return 'rock';
+    }
+
+    // ===== Prediction Strategies =====
+
+    // Strategy 1: Frequency analysis - predict opponent's most frequent move
+    function strategyFrequency(moves) {
+      if (moves.length === 0) return null;
+      const counts = { rock: 0, paper: 0, scissors: 0 };
+      moves.forEach(m => counts[m]++);
+      let max = 0, best = null;
+      for (const m of MOVES) {
+        if (counts[m] > max) { max = counts[m]; best = m; }
+      }
+      return { prediction: best, confidence: max / moves.length, name: '頻度分析' };
+    }
+
+    // Strategy 2: Recent frequency (last 10 moves)
+    function strategyRecentFrequency(moves) {
+      const recent = moves.slice(-10);
+      if (recent.length < 3) return null;
+      const counts = { rock: 0, paper: 0, scissors: 0 };
+      recent.forEach(m => counts[m]++);
+      let max = 0, best = null;
+      for (const m of MOVES) {
+        if (counts[m] > max) { max = counts[m]; best = m; }
+      }
+      return { prediction: best, confidence: max / recent.length, name: '直近頻度' };
+    }
+
+    // Strategy 3: Markov chain order 1 (based on last move transition)
+    function strategyMarkov1(moves) {
+      if (moves.length < 3) return null;
+      const transitions = {};
+      for (let i = 0; i < moves.length - 1; i++) {
+        const key = moves[i];
+        if (!transitions[key]) transitions[key] = { rock: 0, paper: 0, scissors: 0 };
+        transitions[key][moves[i + 1]]++;
+      }
+      const lastMove = moves[moves.length - 1];
+      if (!transitions[lastMove]) return null;
+      const t = transitions[lastMove];
+      const total = t.rock + t.paper + t.scissors;
+      if (total === 0) return null;
+      let max = 0, best = null;
+      for (const m of MOVES) {
+        if (t[m] > max) { max = t[m]; best = m; }
+      }
+      return { prediction: best, confidence: max / total, name: 'マルコフ連鎖(1次)' };
+    }
+
+    // Strategy 4: Markov chain order 2
+    function strategyMarkov2(moves) {
+      if (moves.length < 5) return null;
+      const transitions = {};
+      for (let i = 0; i < moves.length - 2; i++) {
+        const key = moves[i] + ',' + moves[i + 1];
+        if (!transitions[key]) transitions[key] = { rock: 0, paper: 0, scissors: 0 };
+        transitions[key][moves[i + 2]]++;
+      }
+      const key = moves[moves.length - 2] + ',' + moves[moves.length - 1];
+      if (!transitions[key]) return null;
+      const t = transitions[key];
+      const total = t.rock + t.paper + t.scissors;
+      if (total === 0) return null;
+      let max = 0, best = null;
+      for (const m of MOVES) {
+        if (t[m] > max) { max = t[m]; best = m; }
+      }
+      return { prediction: best, confidence: max / total, name: 'マルコフ連鎖(2次)' };
+    }
+
+    // Strategy 5: Pattern matching - find longest repeating pattern
+    function strategyPattern(moves) {
+      if (moves.length < 4) return null;
+      // Try pattern lengths from large to small
+      for (let len = Math.min(10, Math.floor(moves.length / 2)); len >= 2; len--) {
+        const pattern = moves.slice(-len);
+        // Search for this pattern earlier in history
+        for (let i = 0; i <= moves.length - len - 1; i++) {
+          let match = true;
+          for (let j = 0; j < len; j++) {
+            if (moves[i + j] !== pattern[j]) { match = false; break; }
+          }
+          if (match && i + len < moves.length) {
+            return {
+              prediction: moves[i + len],
+              confidence: 0.7 + (len * 0.03),
+              name: `パターン検出(${len}手)`
+            };
+          }
+        }
+      }
+      return null;
+    }
+
+    // Strategy 6: Anti-rotation (detect if opponent cycles rock->paper->scissors)
+    function strategyAntiRotation(moves) {
+      if (moves.length < 4) return null;
+      const last3 = moves.slice(-3);
+      // Check if cycling forward: R->P->S->R or P->S->R->P etc
+      const fwd = ['rock', 'paper', 'scissors'];
+      const bwd = ['scissors', 'paper', 'rock'];
+
+      for (let offset = 0; offset < 3; offset++) {
+        const rotFwd = [fwd[(offset) % 3], fwd[(offset + 1) % 3], fwd[(offset + 2) % 3]];
+        if (last3[0] === rotFwd[0] && last3[1] === rotFwd[1] && last3[2] === rotFwd[2]) {
+          return { prediction: fwd[(offset + 3) % 3], confidence: 0.65, name: '回転パターン検出' };
+        }
+      }
+
+      // Check backward rotation
+      for (let offset = 0; offset < 3; offset++) {
+        const rotBwd = [bwd[(offset) % 3], bwd[(offset + 1) % 3], bwd[(offset + 2) % 3]];
+        if (last3[0] === rotBwd[0] && last3[1] === rotBwd[1] && last3[2] === rotBwd[2]) {
+          return { prediction: bwd[(offset + 3) % 3], confidence: 0.65, name: '逆回転パターン検出' };
+        }
+      }
+      return null;
+    }
+
+    // Strategy 7: Win-stay-lose-shift detection
+    function strategyWinStayLoseShift(moves) {
+      if (moves.length < 4 || state.results.length < 3) return null;
+      // Check if opponent follows: if they won, repeat; if they lost, switch
+      let matchCount = 0;
+      let total = 0;
+      for (let i = 1; i < moves.length; i++) {
+        if (i - 1 >= state.results.length) break;
+        const prevResult = state.results[i - 1];
+        total++;
+        // From opponent's perspective: if opponent won (we lost), check if they repeat
+        if (prevResult === 'lose' && moves[i] === moves[i - 1]) matchCount++;
+        // If opponent lost (we won), check if they changed
+        else if (prevResult === 'win' && moves[i] !== moves[i - 1]) matchCount++;
+        // Draw - could go either way
+        else if (prevResult === 'draw') matchCount += 0.5;
+      }
+      if (total < 3) return null;
+      const ratio = matchCount / total;
+      if (ratio > 0.55) {
+        const lastResult = state.results[state.results.length - 1];
+        if (lastResult === 'lose') {
+          // Opponent won, they'll likely repeat
+          return { prediction: moves[moves.length - 1], confidence: ratio, name: '勝ち残り検出' };
+        } else {
+          // Opponent lost or drew, they'll likely change
+          const lastMove = moves[moves.length - 1];
+          const others = MOVES.filter(m => m !== lastMove);
+          // Guess they shift to the next in cycle
+          return { prediction: others[Math.floor(Math.random() * others.length)], confidence: ratio * 0.7, name: '負け変更検出' };
+        }
+      }
+      return null;
+    }
+
+    // Strategy 8: Counter-prediction (if AI is predicting us, predict their counter)
+    function strategyCounterPrediction(moves) {
+      if (state.myMoves.length < 3) return null;
+      // If the AI is countering our most frequent move
+      const myCounts = { rock: 0, paper: 0, scissors: 0 };
+      state.myMoves.forEach(m => myCounts[m]++);
+      let myMax = 0, myBest = null;
+      for (const m of MOVES) {
+        if (myCounts[m] > myMax) { myMax = myCounts[m]; myBest = m; }
+      }
+      // AI might play the counter to our most frequent
+      const aiCounter = getCounter(myBest);
+      return { prediction: aiCounter, confidence: 0.5, name: 'カウンター予測' };
+    }
+
+    // ===== Meta-Strategy: Pick the best performing strategy =====
+    const strategies = [
+      strategyFrequency,
+      strategyRecentFrequency,
+      strategyMarkov1,
+      strategyMarkov2,
+      strategyPattern,
+      strategyAntiRotation,
+      strategyWinStayLoseShift,
+      strategyCounterPrediction,
+    ];
+
+    function initStrategyScores() {
+      strategies.forEach((_, i) => {
+        if (!state.strategyScores[i]) {
+          state.strategyScores[i] = { correct: 0, total: 0 };
+        }
+      });
+    }
+
+    function updateStrategyScores(actualMove) {
+      strategies.forEach((strat, i) => {
+        // Evaluate on previous state (before adding this move)
+        const prevMoves = state.opponentMoves.slice(0, -1);
+        if (prevMoves.length < 2) return;
+        const result = strat(prevMoves);
+        if (result) {
+          state.strategyScores[i].total++;
+          if (result.prediction === actualMove) {
+            state.strategyScores[i].correct++;
+          }
+        }
+      });
+    }
+
+    function predictOpponentMove() {
+      const moves = state.opponentMoves;
+      if (moves.length < 2) {
+        return { prediction: MOVES[Math.floor(Math.random() * 3)], confidence: 0.33, strategy: 'ランダム（データ不足）' };
+      }
+
+      initStrategyScores();
+
+      // Get predictions from all strategies
+      const predictions = [];
+      strategies.forEach((strat, i) => {
+        const result = strat(moves);
+        if (result) {
+          // Weight by historical accuracy
+          const score = state.strategyScores[i];
+          let accuracy = 0.5; // default
+          if (score.total >= 3) {
+            accuracy = score.correct / score.total;
+          }
+          predictions.push({
+            ...result,
+            strategyIndex: i,
+            weight: result.confidence * (0.3 + accuracy * 0.7),
+          });
+        }
+      });
+
+      if (predictions.length === 0) {
+        return { prediction: MOVES[Math.floor(Math.random() * 3)], confidence: 0.33, strategy: 'ランダム' };
+      }
+
+      // Weighted voting
+      const votes = { rock: 0, paper: 0, scissors: 0 };
+      predictions.forEach(p => {
+        votes[p.prediction] += p.weight;
+      });
+
+      let totalWeight = 0;
+      let best = null, maxVote = 0;
+      for (const m of MOVES) {
+        totalWeight += votes[m];
+        if (votes[m] > maxVote) { maxVote = votes[m]; best = m; }
+      }
+
+      const confidence = totalWeight > 0 ? maxVote / totalWeight : 0.33;
+      const bestStrategy = predictions.reduce((a, b) => a.weight > b.weight ? a : b);
+
+      return {
+        prediction: best,
+        confidence: Math.min(confidence, 0.95),
+        strategy: bestStrategy.name,
+      };
+    }
+
+    // ===== UI Updates =====
+
+    function updatePrediction() {
+      const pred = predictOpponentMove();
+      const counter = getCounter(pred.prediction);
+
+      document.getElementById('pred-emoji').textContent = EMOJI[counter];
+      document.getElementById('pred-text').textContent =
+        `${NAME_JA[counter]} を出せ！`;
+      document.getElementById('pred-sub').textContent =
+        `相手は ${NAME_JA[pred.prediction]} を出す可能性が高い`;
+      document.getElementById('confidence-value').textContent =
+        `${Math.round(pred.confidence * 100)}%`;
+      document.getElementById('confidence-fill').style.width =
+        `${Math.round(pred.confidence * 100)}%`;
+      document.getElementById('strategy-info').textContent =
+        `最適戦略: ${pred.strategy}`;
+
+      return { predictedOpponent: pred.prediction, recommended: counter };
+    }
+
+    function updateStats() {
+      document.getElementById('stat-wins').textContent = state.wins;
+      document.getElementById('stat-losses').textContent = state.losses;
+      document.getElementById('stat-draws').textContent = state.draws;
+
+      const total = state.wins + state.losses + state.draws;
+      if (total > 0) {
+        const rate = ((state.wins / total) * 100).toFixed(1);
+        document.getElementById('win-rate').textContent = `${rate}%`;
+      } else {
+        document.getElementById('win-rate').textContent = '--';
+      }
+
+      document.getElementById('undo-btn').disabled = state.opponentMoves.length === 0;
+    }
+
+    function updateHistory() {
+      const list = document.getElementById('history-list');
+      if (state.opponentMoves.length === 0) {
+        list.innerHTML = '<div style="text-align:center; color: var(--text-dim); padding: 1rem; font-size: 0.85rem;">まだ対戦履歴がありません</div>';
+        return;
+      }
+
+      let html = '';
+      for (let i = state.opponentMoves.length - 1; i >= 0; i--) {
+        const opp = state.opponentMoves[i];
+        const my = state.myMoves[i];
+        const result = state.results[i];
+        const resultJa = result === 'win' ? '勝ち' : result === 'lose' ? '負け' : 'あいこ';
+        const resultClass = result === 'win' ? 'result-win' : result === 'lose' ? 'result-lose' : 'result-draw';
+
+        html += `<div class="history-item">
+          <span class="history-round">#${i + 1}</span>
+          <span class="history-moves">自分 ${EMOJI[my]} vs ${EMOJI[opp]} 相手</span>
+          <span class="history-result ${resultClass}">${resultJa}</span>
+        </div>`;
+      }
+      list.innerHTML = html;
+    }
+
+    // ===== Actions =====
+
+    // Coach mode: user tells us what opponent played
+    function recordOpponentMove(oppMove) {
+      // Get our recommendation BEFORE recording
+      const pred = predictOpponentMove();
+      const myMove = getCounter(pred.prediction);
+
+      state.opponentMoves.push(oppMove);
+      state.myMoves.push(myMove);
+
+      // Update strategy scores with actual move
+      updateStrategyScores(oppMove);
+
+      // Determine result (did our recommendation win?)
+      let result;
+      if (myMove === oppMove) result = 'draw';
+      else if (beats(myMove, oppMove)) result = 'win';
+      else result = 'lose';
+
+      state.results.push(result);
+      if (result === 'win') state.wins++;
+      else if (result === 'lose') state.losses++;
+      else state.draws++;
+
+      updateStats();
+      updateHistory();
+      updatePrediction();
+      saveState();
+    }
+
+    // Auto mode: play against a built-in AI
+    function playAutoMode(myMove) {
+      // Built-in AI uses similar prediction logic against the player
+      const aiPred = predictPlayerMove();
+      const oppMove = getCounter(aiPred);
+
+      state.opponentMoves.push(oppMove);
+      state.myMoves.push(myMove);
+
+      let result;
+      if (myMove === oppMove) result = 'draw';
+      else if (beats(myMove, oppMove)) result = 'win';
+      else result = 'lose';
+
+      state.results.push(result);
+      if (result === 'win') state.wins++;
+      else if (result === 'lose') state.losses++;
+      else state.draws++;
+
+      updateStats();
+      updateHistory();
+      updatePrediction();
+      saveState();
+    }
+
+    // Simple player prediction for auto mode AI
+    function predictPlayerMove() {
+      const moves = state.myMoves;
+      if (moves.length < 2) return MOVES[Math.floor(Math.random() * 3)];
+
+      // Use markov chain on player's moves
+      const transitions = {};
+      for (let i = 0; i < moves.length - 1; i++) {
+        const key = moves[i];
+        if (!transitions[key]) transitions[key] = { rock: 0, paper: 0, scissors: 0 };
+        transitions[key][moves[i + 1]]++;
+      }
+      const last = moves[moves.length - 1];
+      if (!transitions[last]) return MOVES[Math.floor(Math.random() * 3)];
+      const t = transitions[last];
+      const total = t.rock + t.paper + t.scissors;
+      if (total === 0) return MOVES[Math.floor(Math.random() * 3)];
+
+      let max = 0, best = null;
+      for (const m of MOVES) {
+        if (t[m] > max) { max = t[m]; best = m; }
+      }
+      return best;
+    }
+
+    function undoLast() {
+      if (state.opponentMoves.length === 0) return;
+      state.opponentMoves.pop();
+      state.myMoves.pop();
+      const result = state.results.pop();
+      if (result === 'win') state.wins--;
+      else if (result === 'lose') state.losses--;
+      else state.draws--;
+
+      updateStats();
+      updateHistory();
+      updatePrediction();
+      saveState();
+    }
+
+    function resetAll() {
+      state.opponentMoves = [];
+      state.myMoves = [];
+      state.predictions = [];
+      state.results = [];
+      state.wins = 0;
+      state.losses = 0;
+      state.draws = 0;
+      state.strategyScores = {};
+
+      updateStats();
+      updateHistory();
+      document.getElementById('pred-emoji').textContent = '🤔';
+      document.getElementById('pred-text').textContent = 'データ収集中...';
+      document.getElementById('pred-sub').textContent = '相手の手を入力してください';
+      document.getElementById('confidence-value').textContent = '--%';
+      document.getElementById('confidence-fill').style.width = '0%';
+      document.getElementById('strategy-info').textContent = '戦略: 待機中';
+      saveState();
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      document.getElementById('mode-coach').classList.toggle('active', mode === 'coach');
+      document.getElementById('mode-auto').classList.toggle('active', mode === 'auto');
+      document.getElementById('coach-input').style.display = mode === 'coach' ? 'block' : 'none';
+      document.getElementById('auto-input').style.display = mode === 'auto' ? 'block' : 'none';
+    }
+
+    // ===== Persistence =====
+    function saveState() {
+      try {
+        localStorage.setItem('rps-breaker', JSON.stringify({
+          opponentMoves: state.opponentMoves,
+          myMoves: state.myMoves,
+          results: state.results,
+          wins: state.wins,
+          losses: state.losses,
+          draws: state.draws,
+          strategyScores: state.strategyScores,
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('rps-breaker');
+        if (saved) {
+          const data = JSON.parse(saved);
+          Object.assign(state, data);
+          updateStats();
+          updateHistory();
+          if (state.opponentMoves.length > 0) {
+            updatePrediction();
+          }
+        }
+      } catch (e) {}
+    }
+
+    // ===== Init =====
+    loadState();
+  </script>
+</body>
+</html>
